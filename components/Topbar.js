@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { listReminders, getUnreadReminderCount, markRemindersSeen, listLeads } from "@/lib/api/leads";
 import { listUsers } from "@/lib/api/users";
 import { ROLE_LABELS } from "@/lib/constants";
-import { LINKS } from "@/components/Sidebar";
+import { visibleLinks } from "@/components/Sidebar";
 import Icon from "@/components/Icons";
 
 const reminderDate = (item) => item.nextFollowUpAt ?? item.reminderAt;
@@ -199,5 +199,5 @@ export default function Topbar() {
       </div>
       <div className="mx-1 hidden h-7 w-px bg-slate-200 sm:block" />{user && <div className="flex items-center gap-2.5 px-1.5 py-1"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-[11px] font-semibold text-white">{String(user.name ?? user.email ?? "U").slice(0, 1).toUpperCase()}</div><div className="hidden text-left md:block"><p className="max-w-32 truncate text-xs font-semibold text-slate-800">{user.name ?? user.email}</p><p className="text-[10px] text-slate-500">{ROLE_LABELS[user.role] ?? user.role}</p></div></div>}<button onClick={handleLogout} aria-label="Log out" title="Log out" className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"><Icon name="logout" size={17} /></button>
     </div>
-  </div></header><nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">{LINKS.filter((link) => !link.fullAccessOnly || hasFullAccess).map((link) => { const active = pathname.startsWith(link.href); return <Link key={link.href} href={link.href} className={`flex min-w-20 flex-col items-center gap-1 py-2 text-[10px] font-medium ${active ? "text-blue-600" : "text-slate-500"}`}><Icon name={link.icon} size={19} />{link.label}</Link>; })}</nav></>;
+  </div></header><nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">{visibleLinks(user, hasFullAccess).map((link) => { const active = pathname.startsWith(link.href); return <Link key={link.href} href={link.href} className={`flex min-w-20 flex-col items-center gap-1 py-2 text-[10px] font-medium ${active ? "text-blue-600" : "text-slate-500"}`}><Icon name={link.icon} size={19} />{link.label}</Link>; })}</nav></>;
 }

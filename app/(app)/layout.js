@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
+import ActivityHeartbeat from "@/components/ActivityHeartbeat";
 
 export default function AppLayout({ children }) {
   const { status } = useAuth();
@@ -32,6 +33,7 @@ export default function AppLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-[#f6f8fb] text-slate-900">
+      <ActivityHeartbeat />
       <Sidebar />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-[248px]">
         <Topbar />
