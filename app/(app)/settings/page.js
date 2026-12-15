@@ -6,6 +6,9 @@ import { useAuth } from "@/lib/AuthContext";
 import { changePassword, logoutAll } from "@/lib/api/auth";
 import { getEmailSettings, updateEmailSettings } from "@/lib/api/settings";
 import { ROLES } from "@/lib/constants";
+import Icon from "@/components/Icons";
+import { Alert, Button, Card, CardHeader, Field, PageHeader, inputClass } from "@/components/ui";
+import { PasswordInput } from "@/components/Interactive";
 
 const parseEmails = (value) =>
   value.split(",").map((email) => email.trim()).filter(Boolean);
@@ -42,23 +45,18 @@ function EmailSettingsSection() {
     finally { setSaving(false); }
   }
 
-  const input = "mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-400 focus:ring-3 focus:ring-blue-100";
+  const input = inputClass;
 
-  return <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-[var(--shadow-soft)]">
-    <h2 className="font-semibold text-slate-900">Email CC/BCC defaults</h2>
-    <p className="mt-1 text-sm text-slate-500">These addresses are automatically added to every email a salesperson sends to a lead, on top of anything they add themselves.</p>
-    {loading ? <p className="mt-4 text-sm text-slate-400">Loading…</p> : <form onSubmit={submit} className="mt-5 space-y-4">
-      <label className="block text-sm font-medium text-slate-700">CC (comma-separated)
-        <input className={input} value={ccEmails} onChange={(e) => setCcEmails(e.target.value)} placeholder="manager@company.com" />
-      </label>
-      <label className="block text-sm font-medium text-slate-700">BCC (comma-separated)
-        <input className={input} value={bccEmails} onChange={(e) => setBccEmails(e.target.value)} placeholder="oversight@company.com" />
-      </label>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {message && <p className="text-sm text-emerald-600">{message}</p>}
-      <button disabled={saving} className="rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : "Save"}</button>
+  return <Card>
+    <CardHeader title={<span className="flex items-center gap-2"><Icon name="mail" size={17} className="text-slate-400"/>Email CC/BCC defaults</span>} description="Added automatically to every email a salesperson sends to a lead, on top of anything they add themselves."/>
+    {loading ? <div className="space-y-3 p-5 md:p-6" role="status" aria-label="Loading…"><div className="h-10 animate-pulse rounded-lg bg-slate-100"/><div className="h-10 animate-pulse rounded-lg bg-slate-100"/></div> : <form onSubmit={submit} className="space-y-4 p-5 md:p-6">
+      <Field label="CC" htmlFor="cc-emails" hint="Separate several addresses with commas."><input id="cc-emails" className={input} value={ccEmails} onChange={(e) => setCcEmails(e.target.value)} placeholder="manager@company.com" /></Field>
+      <Field label="BCC" htmlFor="bcc-emails" hint="Separate several addresses with commas."><input id="bcc-emails" className={input} value={bccEmails} onChange={(e) => setBccEmails(e.target.value)} placeholder="oversight@company.com" /></Field>
+      {error && <Alert>{error}</Alert>}
+      {message && <Alert tone="success">{message}</Alert>}
+      <Button type="submit" variant="primary" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
     </form>}
-  </section>;
+  </Card>;
 }
 
 export default function SettingsPage() {
@@ -68,6 +66,29 @@ export default function SettingsPage() {
   const [message, setMessage] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   async function submit(e) { e.preventDefault(); setError(""); setMessage(""); if (form.newPassword.length < 12) return setError("New password must be at least 12 characters."); if (form.newPassword !== form.confirm) return setError("New passwords do not match."); setBusy(true); try { await changePassword(form.currentPassword, form.newPassword); setMessage("Password changed. Please sign in again."); window.dispatchEvent(new Event("lms:unauthorized")); setTimeout(() => router.replace("/login"), 800); } catch (err) { setError(err.message || "Could not change password"); } finally { setBusy(false); } }
   async function endAllSessions() { setBusy(true); setError(""); try { await logoutAll(); window.dispatchEvent(new Event("lms:unauthorized")); router.replace("/login"); } catch (err) { setError(err.message || "Could not sign out all devices"); setBusy(false); } }
-  const input = "mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-400 focus:ring-3 focus:ring-blue-100";
-  return <div className="max-w-2xl space-y-5"><header><h1 className="text-2xl font-semibold tracking-tight text-slate-950">Security settings</h1><p className="mt-1 text-sm text-slate-500">Manage your password and active sessions.</p></header><section className="rounded-xl border border-slate-200 bg-white p-6 shadow-[var(--shadow-soft)]"><h2 className="font-semibold text-slate-900">Change password</h2><form onSubmit={submit} className="mt-5 space-y-4"><label className="block text-sm font-medium text-slate-700">Current password<input required type="password" value={form.currentPassword} onChange={(e) => setForm({...form,currentPassword:e.target.value})} className={input}/></label><label className="block text-sm font-medium text-slate-700">New password<input required minLength={12} type="password" value={form.newPassword} onChange={(e) => setForm({...form,newPassword:e.target.value})} className={input}/></label><label className="block text-sm font-medium text-slate-700">Confirm new password<input required minLength={12} type="password" value={form.confirm} onChange={(e) => setForm({...form,confirm:e.target.value})} className={input}/></label>{error && <p className="text-sm text-red-600">{error}</p>}{message && <p className="text-sm text-emerald-600">{message}</p>}<button disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60">Update password</button></form></section><section className="rounded-xl border border-red-200 bg-white p-6"><h2 className="font-semibold text-slate-900">Sign out everywhere</h2><p className="mt-1 text-sm text-slate-500">Revoke refresh tokens on every device, including this one.</p><button disabled={busy} onClick={endAllSessions} className="mt-4 rounded-lg border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">Logout all devices</button></section>{user?.role === ROLES.SUPER_ADMIN && <EmailSettingsSection />}</div>;
+  const input = inputClass;
+  const lengthOk = form.newPassword.length >= 12;
+  const matchOk = form.confirm.length > 0 && form.newPassword === form.confirm;
+  return <div className="max-w-2xl space-y-5">
+    <PageHeader title="Security settings" description="Manage your password and active sessions."/>
+    <Card>
+      <CardHeader title={<span className="flex items-center gap-2"><Icon name="key" size={17} className="text-slate-400"/>Change password</span>} description="You'll be signed out and asked to sign in again with the new password."/>
+      <form onSubmit={submit} className="space-y-4 p-5 md:p-6">
+        <Field label="Current password" htmlFor="pw-current"><PasswordInput id="pw-current" autoComplete="current-password" required value={form.currentPassword} onChange={(e) => setForm({...form,currentPassword:e.target.value})} className={input}/></Field>
+        <Field label="New password" htmlFor="pw-new"><PasswordInput id="pw-new" autoComplete="new-password" required minLength={12} value={form.newPassword} onChange={(e) => setForm({...form,newPassword:e.target.value})} className={input}/></Field>
+        <Field label="Confirm new password" htmlFor="pw-confirm"><PasswordInput id="pw-confirm" autoComplete="new-password" required minLength={12} value={form.confirm} onChange={(e) => setForm({...form,confirm:e.target.value})} className={input}/></Field>
+        <ul className="space-y-1 text-sm" aria-live="polite">
+          <li className={`flex items-center gap-2 ${lengthOk ? "text-emerald-700" : "text-slate-500"}`}><Icon name={lengthOk ? "check" : "dots"} size={14}/>At least 12 characters</li>
+          <li className={`flex items-center gap-2 ${matchOk ? "text-emerald-700" : "text-slate-500"}`}><Icon name={matchOk ? "check" : "dots"} size={14}/>Both new passwords match</li>
+        </ul>
+        {error && <Alert>{error}</Alert>}
+        {message && <Alert tone="success">{message}</Alert>}
+        <Button type="submit" variant="primary" disabled={busy}>Update password</Button>
+      </form>
+    </Card>
+    <Card className="border-red-200">
+      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6"><div className="flex gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600"><Icon name="logout" size={18}/></span><div><h2 className="text-base font-semibold text-slate-900">Sign out everywhere</h2><p className="mt-0.5 text-sm text-slate-500">Revoke refresh tokens on every device, including this one.</p></div></div><Button variant="danger-soft" disabled={busy} onClick={endAllSessions}>Logout all devices</Button></div>
+    </Card>
+    {user?.role === ROLES.SUPER_ADMIN && <EmailSettingsSection />}
+  </div>;
 }

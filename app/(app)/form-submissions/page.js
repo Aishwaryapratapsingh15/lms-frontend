@@ -4,11 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icons";
 import { useAuth } from "@/lib/AuthContext";
 import { listFormSubmissions } from "@/lib/api/formSubmissions";
+import { ListSkeleton, EmptyState } from "@/components/StateViews";
+import { Alert, Avatar, Card, Chip, PageHeader, buttonClass, inputSmClass } from "@/components/ui";
+import { TimeAgo } from "@/components/Interactive";
 
-const dateFormatter = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 export default function FormSubmissionsPage() {
   const { hasFullAccess } = useAuth();
@@ -52,95 +51,60 @@ export default function FormSubmissionsPage() {
   }, [query, submissions]);
 
   if (!hasFullAccess) {
-    return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
-        This page is available to Admin and Super Admin users only.
-      </div>
-    );
+    return <EmptyState icon="shield" title="Admins only" hint="This page is available to Admin and Super Admin users only." />;
   }
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[28px]">
-            General enquiries
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Messages submitted through the OTP-verified general contact form.
-          </p>
-        </div>
-        <span className="inline-flex self-start rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">
-          {visibleSubmissions.length} records
-        </span>
-      </header>
+      <PageHeader title="General enquiries" description="Messages submitted through the OTP-verified general contact form." />
 
-      <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-[var(--shadow-soft)]">
-        <div className="relative w-full sm:max-w-sm">
-          <Icon
-            name="search"
-            size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search enquiries..."
-            className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs outline-none transition focus:border-blue-400 focus:bg-white focus:ring-3 focus:ring-blue-100"
-          />
+      <Card className="p-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-sm">
+            <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <label htmlFor="enquiry-search" className="sr-only">Search enquiries</label>
+            <input
+              id="enquiry-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search name, email, service or message…"
+              className={`${inputSmClass} pl-9`}
+            />
+          </div>
+          <span className="px-1 text-sm text-slate-500"><b className="font-semibold text-slate-800">{visibleSubmissions.length}</b> {visibleSubmissions.length === 1 ? "enquiry" : "enquiries"}</span>
         </div>
-      </div>
+      </Card>
 
-      {error && (
-        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <Alert>{error}</Alert>}
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-400 shadow-sm">
-          Loading general enquiries...
-        </div>
+        <ListSkeleton label="Loading general enquiries…" />
       ) : visibleSubmissions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
-          No general enquiries found.
-        </div>
+        <EmptyState icon="inbox" title="No general enquiries found" hint="Enquiries submitted through the website form will appear here." />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[var(--shadow-soft)]">
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/80 text-[10px] uppercase tracking-[0.1em] text-slate-500">
-                <tr>
-                  <th className="px-5 py-3.5 font-semibold">Visitor</th>
-                  <th className="px-5 py-3.5 font-semibold">Contact</th>
-                  <th className="px-5 py-3.5 font-semibold">Product / service</th>
-                  <th className="min-w-[280px] px-5 py-3.5 font-semibold">Message</th>
-                  <th className="whitespace-nowrap px-5 py-3.5 font-semibold">Submitted</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visibleSubmissions.map((submission) => (
-                  <tr key={submission.id} className="align-top transition hover:bg-blue-50/30">
-                    <td className="px-5 py-4">
-                      <p className="font-semibold text-slate-800">{submission.name || "Website visitor"}</p>
-                      <a className="mt-1 block text-[11px] text-blue-600 hover:underline" href={`mailto:${submission.email}`}>
-                        {submission.email}
-                      </a>
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-slate-600">{submission.contact || "—"}</td>
-                    <td className="px-5 py-4 text-slate-600">{submission.service || "—"}</td>
-                    <td className="px-5 py-4 text-sm leading-6 text-slate-600">
-                      <p className="max-w-xl whitespace-pre-wrap break-words">{submission.message || "—"}</p>
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">
-                      {dateFormatter.format(new Date(submission.createdAt))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {visibleSubmissions.map((submission) => (
+            <li key={submission.id}>
+              <Card as="article" className="flex h-full flex-col p-4 md:p-5">
+                <div className="flex items-start gap-3">
+                  <Avatar name={submission.name || "Website visitor"} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <p className="truncate font-semibold text-slate-900">{submission.name || "Website visitor"}</p>
+                      <TimeAgo value={submission.createdAt} className="shrink-0 text-xs text-slate-400"/>
+                    </div>
+                    {submission.service ? <Chip className="mt-1 border-blue-200 bg-blue-50 text-blue-700">{submission.service}</Chip> : <span className="mt-1 block text-xs text-slate-400">No product / service selected</span>}
+                  </div>
+                </div>
+                <p className="mt-3 flex-1 whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-3.5 py-3 text-sm leading-6 text-slate-700">{submission.message || "—"}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {submission.email && <a className={buttonClass({ variant: "secondary", size: "sm" })} href={`mailto:${submission.email}`}><Icon name="mail" size={14} />{submission.email}</a>}
+                  {submission.contact && <a className={buttonClass({ variant: "secondary", size: "sm" })} href={`tel:${submission.contact}`}><Icon name="phone" size={14} />{submission.contact}</a>}
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

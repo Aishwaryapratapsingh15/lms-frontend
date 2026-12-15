@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { ROLES, ROLE_LABELS } from "@/lib/constants";
+import { Alert, buttonClass, inputClass, selectClass } from "@/components/ui";
+import { PasswordInput } from "@/components/Interactive";
 
-const FIELD_CLASS =
-  "h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-3 focus:ring-blue-100";
+const FIELD_CLASS = inputClass;
 
 export default function UserForm({ onSubmit, onCancel, allowedRoles = Object.values(ROLES) }) {
   const [form, setForm] = useState({ name: "", email: "", password: "", role: ROLES.SALES });
@@ -31,8 +32,9 @@ export default function UserForm({ onSubmit, onCancel, allowedRoles = Object.val
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Name *</label>
+        <label htmlFor="uf-name" className="mb-1.5 block text-sm font-medium text-slate-700">Name<span className="ml-0.5 text-red-600">*</span></label>
         <input
+          id="uf-name"
           required
           className={FIELD_CLASS}
           value={form.name}
@@ -40,8 +42,9 @@ export default function UserForm({ onSubmit, onCancel, allowedRoles = Object.val
         />
       </div>
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Email *</label>
+        <label htmlFor="uf-email" className="mb-1.5 block text-sm font-medium text-slate-700">Email<span className="ml-0.5 text-red-600">*</span></label>
         <input
+          id="uf-email"
           required
           type="email"
           className={FIELD_CLASS}
@@ -50,20 +53,23 @@ export default function UserForm({ onSubmit, onCancel, allowedRoles = Object.val
         />
       </div>
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Password *</label>
-        <input
+        <label htmlFor="uf-password" className="mb-1.5 block text-sm font-medium text-slate-700">Password<span className="ml-0.5 text-red-600">*</span></label>
+        <PasswordInput
+          id="uf-password"
           required
           minLength={12}
-          type="password"
+          autoComplete="new-password"
           className={FIELD_CLASS}
           value={form.password}
           onChange={(e) => update("password", e.target.value)}
         />
+        <p className="mt-1 text-xs text-slate-500">At least 12 characters.</p>
       </div>
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Role *</label>
+        <label htmlFor="uf-role" className="mb-1.5 block text-sm font-medium text-slate-700">Role<span className="ml-0.5 text-red-600">*</span></label>
         <select
-          className={FIELD_CLASS}
+          id="uf-role"
+          className={selectClass}
           value={form.role}
           onChange={(e) => update("role", e.target.value)}
         >
@@ -75,20 +81,21 @@ export default function UserForm({ onSubmit, onCancel, allowedRoles = Object.val
         </select>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <Alert>{error}</Alert>}
 
       <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
+          data-dismiss
           onClick={onCancel}
-          className="h-10 rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className={buttonClass({ variant: "secondary" })}
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={submitting}
-          className="h-10 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+          className={buttonClass({ variant: "primary" })}
         >
           {submitting ? "Creating…" : "Create user"}
         </button>

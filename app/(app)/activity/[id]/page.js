@@ -17,7 +17,10 @@ import {
   shiftDay,
 } from "@/lib/activity-format";
 import PresenceBadge from "@/components/PresenceBadge";
+import { EmptyState } from "@/components/StateViews";
+import { Alert, Avatar, inputSmClass } from "@/components/ui";
 import Icon from "@/components/Icons";
+import { PageTitle } from "@/components/Interactive";
 
 const RANGES = [
   { days: 7, label: "7 days" },
@@ -34,9 +37,9 @@ const SESSION_STATUS = {
 
 function StatCard({ label, value, hint }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[var(--shadow-soft)]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[var(--shadow-soft)]">
+      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
   );
@@ -44,10 +47,10 @@ function StatCard({ label, value, hint }) {
 
 function Panel({ title, subtitle, children }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-[var(--shadow-soft)]">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-soft)]">
       <div className="border-b border-slate-100 px-5 py-4">
-        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {children}
     </section>
@@ -68,7 +71,7 @@ function DailyChart({ daily }) {
   return (
     <div className="px-5 pb-5 pt-4">
       <div className="relative flex">
-        <div className="relative mr-2 h-44 w-8 shrink-0 text-right text-[10px] tabular-nums text-slate-400">
+        <div className="relative mr-2 h-44 w-8 shrink-0 text-right text-xs tabular-nums text-slate-400">
           <span className="absolute right-0 top-0 -translate-y-1/2">{scaleHours}h</span>
           <span className="absolute right-0 top-1/2 -translate-y-1/2">{formatDuration(scaleSeconds / 2)}</span>
           <span className="absolute bottom-0 right-0 translate-y-1/2">0</span>
@@ -96,7 +99,7 @@ function DailyChart({ daily }) {
           )}
         </div>
       </div>
-      <div className="ml-10 mt-2 flex text-[10px] text-slate-400">
+      <div className="ml-10 mt-2 flex text-xs text-slate-400">
         {days.map((d, i) => (
           <span key={d.day} className="flex-1 text-center">{tickIndexes.has(i) ? formatDay(d.day, { day: "numeric", month: "short" }) : ""}</span>
         ))}
@@ -137,7 +140,7 @@ export default function UserActivityPage({ params }) {
   }, [isSuperAdmin, load]);
 
   if (!isSuperAdmin) {
-    return <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Only Super Admins can view the activity tracker.</div>;
+    return <EmptyState icon="shield" title="Super Admins only" hint="Only Super Admins can view the activity tracker." />;
   }
 
   const actionTypes = Object.entries(data?.actionsByType ?? {}).sort((a, b) => b[1] - a[1]);
@@ -145,34 +148,34 @@ export default function UserActivityPage({ params }) {
 
   return (
     <div className="space-y-5">
-      <Link href="/activity" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800">
-        <Icon name="arrowRight" size={14} className="rotate-180" /> Activity tracker
+      <Link href="/activity" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900">
+        <Icon name="arrowLeft" size={16} />Activity tracker
       </Link>
 
-      {error && <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      {error && <Alert>{error}</Alert>}
 
       {loading && !data ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-400 shadow-sm">Loading activity…</div>
+        <div className="space-y-5" role="status" aria-label="Loading activity…"><div className="h-14 w-72 animate-pulse rounded-xl bg-slate-200/60" /><div className="grid grid-cols-2 gap-3 lg:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200/60" />)}</div><div className="h-64 animate-pulse rounded-2xl bg-slate-200/60" /></div>
       ) : data && (
         <>
           <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
+            <div className="flex items-center gap-4"><Avatar name={data.user.name} size="lg" className="hidden sm:inline-flex" /><div>
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[28px]">{data.user.name}</h1>
+                <PageTitle title={`${data.user.name} · Activity`}/><h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[28px]">{data.user.name}</h1>
                 <PresenceBadge online={data.online} lastSeenAt={data.lastSeenAt} />
                 {!data.user.isActive && <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">Removed from team</span>}
               </div>
               <p className="mt-1 text-sm text-slate-500">{data.user.email} · {ROLE_LABELS[data.user.role] ?? data.user.role}</p>
-            </div>
+            </div></div>
             <div className="flex flex-wrap items-center gap-2">
               {RANGES.map((range) => (
-                <button key={range.days} type="button" onClick={() => setRangeDays(range.days)} className={`h-9 rounded-lg px-3.5 text-xs font-semibold transition ${rangeDays === range.days ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
-                  <span className="text-xs">{range.label}</span>
+                <button key={range.days} type="button" onClick={() => setRangeDays(range.days)} aria-pressed={rangeDays === range.days} className={`h-9 rounded-lg px-3.5 text-sm font-medium transition ${rangeDays === range.days ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+                  {range.label}
                 </button>
               ))}
-              <label className="flex items-center gap-2 text-xs text-slate-500">
+              <label className="flex items-center gap-2 text-sm text-slate-500">
                 ending
-                <input type="date" value={anchor ?? data.range.to} onChange={(e) => setAnchor(e.target.value || null)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700" />
+                <input type="date" value={anchor ?? data.range.to} onChange={(e) => setAnchor(e.target.value || null)} className={`${inputSmClass} w-auto`} />
               </label>
             </div>
           </header>
@@ -192,17 +195,17 @@ export default function UserActivityPage({ params }) {
           <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
             <Panel title="Login sessions" subtitle="Each sign-in, newest first">
               {data.sessions.length === 0 ? (
-                <p className="px-5 py-8 text-center text-sm text-slate-500">No logins in this period.</p>
+                <p className="flex flex-col items-center gap-2 px-5 py-10 text-center text-sm text-slate-500"><Icon name="key" size={20} className="text-slate-300" />No logins in this period.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-left text-sm">
-                    <thead className="border-b border-slate-100 bg-slate-50/80 text-[10px] uppercase tracking-[0.1em] text-slate-500">
+                    <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-medium text-slate-500">
                       <tr>
-                        <th className="px-5 py-3 font-semibold">Signed in</th>
-                        <th className="px-5 py-3 font-semibold">Status</th>
-                        <th className="px-5 py-3 font-semibold">Ended</th>
-                        <th className="px-5 py-3 text-right font-semibold">Active</th>
-                        <th className="px-5 py-3 font-semibold">Device</th>
+                        <th scope="col" className="px-5 py-3">Signed in</th>
+                        <th scope="col" className="px-5 py-3">Status</th>
+                        <th scope="col" className="px-5 py-3">Ended</th>
+                        <th scope="col" className="px-5 py-3 text-right">Active</th>
+                        <th scope="col" className="px-5 py-3">Device</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -211,12 +214,12 @@ export default function UserActivityPage({ params }) {
                         return (
                           <tr key={session.id}>
                             <td className="px-5 py-3 text-slate-700">{formatDateTime(session.startedAt)}</td>
-                            <td className="px-5 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.className}`}>{status.label}</span></td>
+                            <td className="px-5 py-3"><span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{status.label}</span></td>
                             <td className="px-5 py-3 text-slate-600">
-                              {session.endedAt ? <>{formatDateTime(session.endedAt)}<p className="text-[11px] text-slate-400">{SESSION_END_LABELS[session.endReason] ?? session.endReason}</p></> : session.lastSeenAt ? <span className="text-xs text-slate-500">Last active {formatDateTime(session.lastSeenAt)}</span> : "—"}
+                              {session.endedAt ? <>{formatDateTime(session.endedAt)}<p className="text-xs text-slate-400">{SESSION_END_LABELS[session.endReason] ?? session.endReason}</p></> : session.lastSeenAt ? <span className="text-xs text-slate-500">Last active {formatDateTime(session.lastSeenAt)}</span> : "—"}
                             </td>
                             <td className="px-5 py-3 text-right font-medium tabular-nums text-slate-800">{formatDuration(session.activeSeconds)}</td>
-                            <td className="px-5 py-3 text-slate-600">{describeDevice(session.userAgent)}<p className="text-[11px] text-slate-400">{session.ipAddress ?? ""}</p></td>
+                            <td className="px-5 py-3 text-slate-600">{describeDevice(session.userAgent)}<p className="text-xs text-slate-400">{session.ipAddress ?? ""}</p></td>
                           </tr>
                         );
                       })}
@@ -228,7 +231,7 @@ export default function UserActivityPage({ params }) {
 
             <Panel title="Lead actions" subtitle="What they did on leads in this period">
               {actionTypes.length === 0 ? (
-                <p className="px-5 py-8 text-center text-sm text-slate-500">No lead actions in this period.</p>
+                <p className="flex flex-col items-center gap-2 px-5 py-10 text-center text-sm text-slate-500"><Icon name="leads" size={20} className="text-slate-300" />No lead actions in this period.</p>
               ) : (
                 <>
                   <div className="flex flex-wrap gap-2 px-5 pt-4">
@@ -257,14 +260,14 @@ export default function UserActivityPage({ params }) {
           <Panel title="Day by day">
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/80 text-[10px] uppercase tracking-[0.1em] text-slate-500">
+                <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-medium text-slate-500">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">Day</th>
-                    <th className="px-5 py-3 text-right font-semibold">Active time</th>
-                    <th className="px-5 py-3 font-semibold">First active</th>
-                    <th className="px-5 py-3 font-semibold">Last active</th>
-                    <th className="px-5 py-3 text-right font-semibold">Logins</th>
-                    <th className="px-5 py-3 text-right font-semibold">Lead actions</th>
+                    <th scope="col" className="px-5 py-3">Day</th>
+                    <th scope="col" className="px-5 py-3 text-right">Active time</th>
+                    <th scope="col" className="px-5 py-3">First active</th>
+                    <th scope="col" className="px-5 py-3">Last active</th>
+                    <th scope="col" className="px-5 py-3 text-right">Logins</th>
+                    <th scope="col" className="px-5 py-3 text-right">Lead actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

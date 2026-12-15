@@ -8,6 +8,9 @@ import { ROLE_LABELS, ROLES } from "@/lib/constants";
 import Modal from "@/components/Modal";
 import UserForm from "@/components/forms/UserForm";
 import Icon from "@/components/Icons";
+import { ListSkeleton } from "@/components/StateViews";
+import { useToast } from "@/components/Toast";
+import { Alert, Avatar, Button, Card, Chip, PageHeader } from "@/components/ui";
 
 export default function UsersPage() {
   const { hasFullAccess, user } = useAuth();
@@ -20,6 +23,7 @@ export default function UsersPage() {
   const [userToDismiss, setUserToDismiss] = useState(null);
   const [dismissing, setDismissing] = useState(false);
   const [dismissError, setDismissError] = useState("");
+  const toast = useToast();
 
   useEffect(() => {
     if (!hasFullAccess) router.replace("/dashboard");
@@ -46,6 +50,7 @@ export default function UsersPage() {
   async function handleCreate(payload) {
     await createUser(payload);
     setShowForm(false);
+    toast.show("Team member added");
     load();
   }
 
@@ -83,75 +88,65 @@ export default function UsersPage() {
 
   if (!hasFullAccess) return null;
 
+  const ROLE_TONES = { SUPER_ADMIN: "border-violet-200 bg-violet-50 text-violet-700", ADMIN: "border-blue-200 bg-blue-50 text-blue-700", SALES: "border-emerald-200 bg-emerald-50 text-emerald-700" };
+  const roleChip = (u) => <Chip className={ROLE_TONES[u.role] ?? ""}>{ROLE_LABELS[u.role] ?? u.role}</Chip>;
+
   return (
     <div className="space-y-5">
-      <header>
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[28px]">Team members</h1>
-            <p className="mt-1 text-sm text-slate-500">Manage access, roles and lead assignments across your team.</p>
-          </div>
+      <PageHeader title="Team members" description="Manage access, roles and lead assignments across your team." actions={<Button variant="primary" icon="plus" onClick={() => setShowForm(true)}>Add member</Button>}/>
 
-          <button
-            onClick={() => setShowForm(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <Icon name="plus" size={16}/> Add member
-          </button>
-        </div>
-      </header>
+      <div className="grid grid-cols-3 gap-3 md:gap-4">{[["Team size",users.length,"users","bg-blue-50 text-blue-600"],["Administrators",users.filter(u=>u.role !== "SALES").length,"shield","bg-violet-50 text-violet-600"],["Sales members",users.filter(u=>u.role === "SALES").length,"leads","bg-emerald-50 text-emerald-600"]].map(([label,value,icon,tone])=><Card as="div" key={label} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center"><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon name={icon} size={18}/></div><div><p className="text-xl font-semibold text-slate-900">{loading ? "–" : value}</p><p className="text-xs text-slate-500">{label}</p></div></Card>)}</div>
 
-      <div className="grid gap-4 sm:grid-cols-3">{[["Team size",users.length,"users","bg-blue-50 text-blue-600"],["Administrators",users.filter(u=>u.role !== "SALES").length,"target","bg-violet-50 text-violet-600"],["Sales members",users.filter(u=>u.role === "SALES").length,"leads","bg-emerald-50 text-emerald-600"]].map(([label,value,icon,tone])=><div key={label} className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-[var(--shadow-soft)]"><div className={`flex h-10 w-10 items-center justify-center rounded-lg ${tone}`}><Icon name={icon} size={18}/></div><div><p className="text-xl font-semibold text-slate-900">{value}</p><p className="text-[11px] text-slate-500">{label}</p></div></div>)}</div>
-
-      {error && <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-      {success && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{success}</p>}
+      {error && <Alert>{error}</Alert>}
+      {success && <Alert tone="success">{success}</Alert>}
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-400 shadow-sm">
-          Loading users…
-        </div>
+        <ListSkeleton label="Loading users…" />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[var(--shadow-soft)]">
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/80 text-[10px] uppercase tracking-[0.1em] text-slate-500">
-                <tr>
-                  <th className="px-5 py-4 font-semibold">Name</th>
-                  <th className="px-5 py-4 font-semibold">Email</th>
-                  <th className="px-5 py-4 font-semibold">Role</th>
-                  <th className="px-5 py-4 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.id} className="transition hover:bg-slate-50/70">
-                    <td className="px-5 py-4"><div className="flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-600">{u.name?.slice(0,1)?.toUpperCase()}</div><span className="font-medium text-slate-800">{u.name}</span></div></td>
-                    <td className="px-5 py-4 text-slate-600">{u.email}</td>
-                    <td className="px-5 py-4 text-slate-600">
-                      <span className="inline-flex rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">
-                        {ROLE_LABELS[u.role] ?? u.role}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-right">{canDismiss(u) && <button type="button" onClick={() => openDismissConfirmation(u)} className="text-xs font-semibold text-red-600 hover:text-red-700 hover:underline">Dismiss</button>}</td>
+        <>
+          <ul className="space-y-3 md:hidden">
+            {users.map((u) => (
+              <li key={u.id}><Card as="div" className="flex items-center gap-3 p-4"><Avatar name={u.name ?? u.email}/><div className="min-w-0 flex-1"><p className="truncate font-semibold text-slate-900">{u.name}</p><p className="truncate text-sm text-slate-500">{u.email}</p><div className="mt-1.5">{roleChip(u)}</div></div>{canDismiss(u) && <Button size="sm" variant="danger-soft" onClick={() => openDismissConfirmation(u)}>Dismiss</Button>}</Card></li>
+            ))}
+          </ul>
+          <Card className="hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
+                  <tr>
+                    <th scope="col" className="px-5 py-3">Name</th>
+                    <th scope="col" className="px-5 py-3">Email</th>
+                    <th scope="col" className="px-5 py-3">Role</th>
+                    <th scope="col" className="px-5 py-3 text-right"><span className="sr-only">Actions</span></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {users.map((u) => (
+                    <tr key={u.id} className="transition-colors hover:bg-slate-50/80">
+                      <td className="px-5 py-3.5"><div className="flex items-center gap-3"><Avatar name={u.name ?? u.email} size="sm"/><span className="font-medium text-slate-800">{u.name}{user?.id === u.id && <span className="ml-2 text-xs font-normal text-slate-400">(you)</span>}</span></div></td>
+                      <td className="px-5 py-3.5 text-slate-600">{u.email}</td>
+                      <td className="px-5 py-3.5">{roleChip(u)}</td>
+                      <td className="px-5 py-3.5 text-right">{canDismiss(u) && <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => openDismissConfirmation(u)}>Dismiss</Button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
       )}
 
       {showForm && (
-        <Modal title="New user" onClose={() => setShowForm(false)}>
+        <Modal title="New user" description="They'll be able to sign in with the email and password you set." onClose={() => setShowForm(false)}>
           <UserForm allowedRoles={user?.role === ROLES.SUPER_ADMIN ? Object.values(ROLES) : [ROLES.SALES]} onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
         </Modal>
       )}
       {userToDismiss && (
         <Modal title="Dismiss user" description="This action cannot be undone." onClose={() => { if (!dismissing) setUserToDismiss(null); }}>
-          <p className="text-sm leading-6 text-slate-700">Are you sure you want to dismiss this user? Their access will be revoked immediately and their assigned leads will become unassigned.</p>
-          <p className="mt-3 text-sm font-semibold text-slate-900">{userToDismiss.name} <span className="font-normal text-slate-500">({userToDismiss.email})</span></p>
-          {dismissError && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{dismissError}</p>}
-          <div className="mt-6 flex justify-end gap-2"><button type="button" disabled={dismissing} onClick={() => setUserToDismiss(null)} className="h-10 rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button><button type="button" disabled={dismissing} onClick={confirmDismiss} className="h-10 rounded-lg bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50">{dismissing ? "Dismissing…" : "Dismiss user"}</button></div>
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"><Avatar name={userToDismiss.name ?? userToDismiss.email}/><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{userToDismiss.name}</p><p className="truncate text-sm text-slate-500">{userToDismiss.email}</p></div></div>
+          <p className="mt-4 text-sm leading-6 text-slate-700">Their access will be revoked immediately and their assigned leads will become unassigned.</p>
+          {dismissError && <Alert className="mt-4">{dismissError}</Alert>}
+          <div className="mt-6 flex justify-end gap-2"><Button variant="secondary" disabled={dismissing} onClick={() => setUserToDismiss(null)}>Cancel</Button><Button variant="danger" disabled={dismissing} onClick={confirmDismiss}>{dismissing ? "Dismissing…" : "Dismiss user"}</Button></div>
         </Modal>
       )}
     </div>

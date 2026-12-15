@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 import RichTextEditor from "./RichTextEditor";
+import Icon from "@/components/Icons";
+import { Alert, buttonClass, inputClass } from "@/components/ui";
 
-const FIELD_CLASS =
-  "w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-3 focus:ring-blue-100";
+const FIELD_CLASS = inputClass;
 
 const parseEmails = (value) =>
   value
@@ -31,6 +32,7 @@ export default function EmailForm({ defaultToEmail, onSubmit }) {
   const [attachments, setAttachments] = useState([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [copiesOpen, setCopiesOpen] = useState(false);
   const editorRef = useRef(null);
 
   function handleAttachmentChange(e) {
@@ -92,11 +94,17 @@ export default function EmailForm({ defaultToEmail, onSubmit }) {
     }
   }
 
+  const showCopies = copiesOpen || ccEmails || bccEmails;
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">To *</label>
+        <div className="mb-1.5 flex items-center justify-between">
+          <label htmlFor="ef-to" className="text-sm font-medium text-slate-700">To<span className="ml-0.5 text-red-600">*</span></label>
+          {!showCopies && <button type="button" onClick={() => setCopiesOpen(true)} className="text-xs font-medium text-blue-600 hover:text-blue-700">Add CC / BCC</button>}
+        </div>
         <input
+          id="ef-to"
           required
           type="email"
           className={FIELD_CLASS}
@@ -104,31 +112,34 @@ export default function EmailForm({ defaultToEmail, onSubmit }) {
           onChange={(e) => setToEmail(e.target.value)}
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      {showCopies && <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">CC</label>
+          <label htmlFor="ef-cc" className="mb-1.5 block text-sm font-medium text-slate-700">CC</label>
           <input
+            id="ef-cc"
             type="text"
-            placeholder="comma-separated emails"
+            placeholder="Comma-separated emails"
             className={FIELD_CLASS}
             value={ccEmails}
             onChange={(e) => setCcEmails(e.target.value)}
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">BCC</label>
+          <label htmlFor="ef-bcc" className="mb-1.5 block text-sm font-medium text-slate-700">BCC</label>
           <input
+            id="ef-bcc"
             type="text"
-            placeholder="comma-separated emails"
+            placeholder="Comma-separated emails"
             className={FIELD_CLASS}
             value={bccEmails}
             onChange={(e) => setBccEmails(e.target.value)}
           />
         </div>
-      </div>
+      </div>}
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Subject *</label>
+        <label htmlFor="ef-subject" className="mb-1.5 block text-sm font-medium text-slate-700">Subject<span className="ml-0.5 text-red-600">*</span></label>
         <input
+          id="ef-subject"
           required
           className={FIELD_CLASS}
           value={subject}
@@ -136,49 +147,57 @@ export default function EmailForm({ defaultToEmail, onSubmit }) {
         />
       </div>
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Message *</label>
+        <p className="mb-1.5 block text-sm font-medium text-slate-700">Message<span className="ml-0.5 text-red-600">*</span></p>
         <RichTextEditor ref={editorRef} onChange={setBody} />
       </div>
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Attachments</label>
+        <p className="mb-1.5 block text-sm font-medium text-slate-700">Attachments <span className="font-normal text-slate-400">({attachments.length}/{MAX_ATTACHMENTS})</span></p>
         {attachments.length > 0 && (
-          <ul className="mb-2 space-y-1">
+          <ul className="mb-2 space-y-1.5">
             {attachments.map((file, index) => (
               <li
                 key={`${file.name}-${index}`}
-                className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600"
+                className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
               >
-                <span className="truncate">{file.name} · {formatSize(file.size)}</span>
+                <Icon name="paperclip" size={14} className="shrink-0 text-slate-400" />
+                <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                <span className="shrink-0 text-xs text-slate-400">{formatSize(file.size)}</span>
                 <button
                   type="button"
                   onClick={() => removeAttachment(index)}
-                  className="ml-2 shrink-0 font-semibold text-red-600 hover:underline"
+                  aria-label={`Remove ${file.name}`}
+                  className="shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
                 >
-                  Remove
+                  <Icon name="close" size={14} />
                 </button>
               </li>
             ))}
           </ul>
         )}
         {attachments.length < MAX_ATTACHMENTS && (
-          <input
-            type="file"
-            multiple
-            accept={ACCEPT_ATTR}
-            onChange={handleAttachmentChange}
-            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
-          />
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-sm text-slate-600 transition hover:border-blue-300 hover:bg-blue-50/40 focus-within:border-blue-400 focus-within:ring-3 focus-within:ring-blue-100">
+            <Icon name="paperclip" size={16} className="text-slate-400" />
+            <span><span className="font-medium text-blue-700">Choose files</span> to attach</span>
+            <input
+              type="file"
+              multiple
+              accept={ACCEPT_ATTR}
+              onChange={handleAttachmentChange}
+              className="sr-only"
+            />
+          </label>
         )}
-        <p className="mt-1 text-[11px] text-slate-400">Up to {MAX_ATTACHMENTS} files, 10 MB each. PDF, Word, Excel, PowerPoint, PNG, JPG, GIF, WEBP only.</p>
+        <p className="mt-1.5 text-xs text-slate-500">Up to {MAX_ATTACHMENTS} files, 10 MB each. PDF, Word, Excel, PowerPoint, PNG, JPG, GIF, WEBP only.</p>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <Alert>{error}</Alert>}
 
       <button
         type="submit"
         disabled={submitting}
-        className="rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+        className={buttonClass({ variant: "primary" })}
       >
+        <Icon name="send" size={16} />
         {submitting ? "Sending…" : "Send email"}
       </button>
     </form>

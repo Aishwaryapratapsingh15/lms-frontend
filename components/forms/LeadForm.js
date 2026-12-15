@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { LEAD_SOURCES, LEAD_PRIORITIES, LEAD_STATUSES, LEAD_TYPES } from "@/lib/constants";
+import { LEAD_SOURCES, LEAD_PRIORITIES, LEAD_STATUSES, LEAD_TYPES, humanize } from "@/lib/constants";
+import { Alert, buttonClass, inputClass, selectClass, textareaClass } from "@/components/ui";
 
-const FIELD_CLASS = "h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-3 focus:ring-blue-100";
+const FIELD_CLASS = inputClass;
+const SELECT_CLASS = selectClass;
 const EMPTY = { fullName: "", email: "", phone: "", company: "", city: "", state: "", source: LEAD_SOURCES[0], leadType: "", status: "NEW", priority: "MEDIUM", product: "", productDescription: "", spokenOn: "", notes: "", assignedToId: "" };
 
 export default function LeadForm({ salesUsers = [], showAssignee, initialValues, onSubmit, onCancel }) {
@@ -34,29 +36,45 @@ export default function LeadForm({ salesUsers = [], showAssignee, initialValues,
     } finally { setSubmitting(false); }
   }
 
-  return <form onSubmit={handleSubmit} className="space-y-4">
-    <div><label className="mb-1 block text-sm font-medium text-slate-700">Full name *</label><input required className={FIELD_CLASS} value={form.fullName} onChange={(e) => update("fullName", e.target.value)} /></div>
-    <div className="grid grid-cols-2 gap-3">
-      <div><label className="mb-1 block text-sm font-medium text-slate-700">Email</label><input type="email" className={FIELD_CLASS} value={form.email ?? ""} onChange={(e) => update("email", e.target.value)} /></div>
-      <div><label className="mb-1 block text-sm font-medium text-slate-700">Phone</label><input className={FIELD_CLASS} value={form.phone ?? ""} onChange={(e) => update("phone", e.target.value)} /></div>
-    </div>
-    <div><label className="mb-1 block text-sm font-medium text-slate-700">Company</label><input className={FIELD_CLASS} value={form.company ?? ""} onChange={(e) => update("company", e.target.value)} /></div>
-    <div className="grid grid-cols-2 gap-3">
-      <div><label className="mb-1 block text-sm font-medium text-slate-700">City</label><input className={FIELD_CLASS} value={form.city ?? ""} onChange={(e) => update("city", e.target.value)} /></div>
-      <div><label className="mb-1 block text-sm font-medium text-slate-700">State</label><input className={FIELD_CLASS} value={form.state ?? ""} onChange={(e) => update("state", e.target.value)} /></div>
-    </div>
-    <div><label className="mb-1 block text-sm font-medium text-slate-700">Lead type *</label><select required className={FIELD_CLASS} value={form.leadType} onChange={(e) => update("leadType", e.target.value)}><option value="" disabled>Select lead type</option>{LEAD_TYPES.map((v) => <option key={v} value={v}>{v === "INTERNAL" ? "Internal" : "External"}</option>)}</select></div>
-    <div><label className="mb-1 block text-sm font-medium text-slate-700">Product</label><input className={FIELD_CLASS} value={form.product ?? ""} onChange={(e) => update("product", e.target.value)} /></div>
-    <div><label className="mb-1 block text-sm font-medium text-slate-700">Product description</label><input className={FIELD_CLASS} value={form.productDescription ?? ""} onChange={(e) => update("productDescription", e.target.value)} /></div>
-    <div><label className="mb-1 block text-sm font-medium text-slate-700">Spoken on</label><input type="date" className={FIELD_CLASS} value={form.spokenOn ?? ""} onChange={(e) => update("spokenOn", e.target.value)} /></div>
-    <div className="grid grid-cols-3 gap-3">
-      <div><label className="mb-1 block text-sm font-medium text-slate-700">Source</label><select className={FIELD_CLASS} value={form.source} onChange={(e) => update("source", e.target.value)}>{LEAD_SOURCES.map((v) => <option key={v}>{v}</option>)}</select></div>
-      {!editing && <div><label className="mb-1 block text-sm font-medium text-slate-700">Status</label><select className={FIELD_CLASS} value={form.status} onChange={(e) => update("status", e.target.value)}>{LEAD_STATUSES.map((v) => <option key={v}>{v}</option>)}</select></div>}
-      <div><label className="mb-1 block text-sm font-medium text-slate-700">Priority</label><select className={FIELD_CLASS} value={form.priority} onChange={(e) => update("priority", e.target.value)}>{LEAD_PRIORITIES.map((v) => <option key={v}>{v}</option>)}</select></div>
-    </div>
-    {showAssignee && <div><label className="mb-1 block text-sm font-medium text-slate-700">Assigned to</label><select className={FIELD_CLASS} value={form.assignedToId} onChange={(e) => update("assignedToId", e.target.value)}><option value="">Unassigned</option>{salesUsers.map((u) => <option key={u.id} value={u.id}>{u.name ?? u.email}</option>)}</select></div>}
-    <div><label className="mb-1 block text-sm font-medium text-slate-700">Notes</label><textarea rows={3} className={`${FIELD_CLASS} h-auto py-2.5`} value={form.notes ?? ""} onChange={(e) => update("notes", e.target.value)} /></div>
-    {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><p>{error}</p>{duplicate?.id && <Link href={`/leads/${duplicate.id}`} className="mt-1 inline-block font-semibold underline">Open existing lead{duplicate.fullName ? `: ${duplicate.fullName}` : ""}</Link>}</div>}
-    <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={onCancel} className="h-10 rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button><button type="submit" disabled={submitting} className="h-10 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60">{submitting ? "Saving…" : editing ? "Save changes" : "Create lead"}</button></div>
+  const label = (htmlFor, text, required) => <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-slate-700">{text}{required && <span className="ml-0.5 text-red-600">*</span>}</label>;
+  const section = (title) => <p className="border-b border-slate-100 pb-2 text-xs font-semibold text-slate-500">{title}</p>;
+
+  return <form onSubmit={handleSubmit} className="space-y-5">
+    <fieldset className="space-y-3">
+      {section("Contact")}
+      <div>{label("lf-name", "Full name", true)}<input id="lf-name" required className={FIELD_CLASS} value={form.fullName} onChange={(e) => update("fullName", e.target.value)} /></div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>{label("lf-email", "Email")}<input id="lf-email" type="email" className={FIELD_CLASS} value={form.email ?? ""} onChange={(e) => update("email", e.target.value)} placeholder="name@company.com" /></div>
+        <div>{label("lf-phone", "Phone")}<input id="lf-phone" className={FIELD_CLASS} value={form.phone ?? ""} onChange={(e) => update("phone", e.target.value)} placeholder="+91" /></div>
+      </div>
+    </fieldset>
+    <fieldset className="space-y-3">
+      {section("Company")}
+      <div>{label("lf-company", "Company")}<input id="lf-company" className={FIELD_CLASS} value={form.company ?? ""} onChange={(e) => update("company", e.target.value)} /></div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>{label("lf-city", "City")}<input id="lf-city" className={FIELD_CLASS} value={form.city ?? ""} onChange={(e) => update("city", e.target.value)} /></div>
+        <div>{label("lf-state", "State")}<input id="lf-state" className={FIELD_CLASS} value={form.state ?? ""} onChange={(e) => update("state", e.target.value)} /></div>
+      </div>
+    </fieldset>
+    <fieldset className="space-y-3">
+      {section("Lead details")}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>{label("lf-type", "Lead type", true)}<select id="lf-type" required className={SELECT_CLASS} value={form.leadType} onChange={(e) => update("leadType", e.target.value)}><option value="" disabled>Select lead type</option>{LEAD_TYPES.map((v) => <option key={v} value={v}>{v === "INTERNAL" ? "Internal" : "External"}</option>)}</select></div>
+        <div>{label("lf-spoken", "Spoken on")}<input id="lf-spoken" type="date" className={FIELD_CLASS} value={form.spokenOn ?? ""} onChange={(e) => update("spokenOn", e.target.value)} /></div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>{label("lf-product", "Product")}<input id="lf-product" className={FIELD_CLASS} value={form.product ?? ""} onChange={(e) => update("product", e.target.value)} /></div>
+        <div>{label("lf-product-desc", "Product description")}<input id="lf-product-desc" className={FIELD_CLASS} value={form.productDescription ?? ""} onChange={(e) => update("productDescription", e.target.value)} /></div>
+      </div>
+      <div className={`grid grid-cols-1 gap-3 ${editing ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+        <div>{label("lf-source", "Source")}<select id="lf-source" className={SELECT_CLASS} value={form.source} onChange={(e) => update("source", e.target.value)}>{LEAD_SOURCES.map((v) => <option key={v} value={v}>{humanize(v)}</option>)}</select></div>
+        {!editing && <div>{label("lf-status", "Status")}<select id="lf-status" className={SELECT_CLASS} value={form.status} onChange={(e) => update("status", e.target.value)}>{LEAD_STATUSES.map((v) => <option key={v} value={v}>{humanize(v)}</option>)}</select></div>}
+        <div>{label("lf-priority", "Priority")}<select id="lf-priority" className={SELECT_CLASS} value={form.priority} onChange={(e) => update("priority", e.target.value)}>{LEAD_PRIORITIES.map((v) => <option key={v} value={v}>{humanize(v)}</option>)}</select></div>
+      </div>
+      {showAssignee && <div>{label("lf-assignee", "Assigned to")}<select id="lf-assignee" className={SELECT_CLASS} value={form.assignedToId} onChange={(e) => update("assignedToId", e.target.value)}><option value="">Unassigned</option>{salesUsers.map((u) => <option key={u.id} value={u.id}>{u.name ?? u.email}</option>)}</select></div>}
+      <div>{label("lf-notes", "Notes")}<textarea id="lf-notes" rows={3} className={textareaClass} value={form.notes ?? ""} onChange={(e) => update("notes", e.target.value)} /></div>
+    </fieldset>
+    {error && <Alert><p>{error}</p>{duplicate?.id && <Link href={`/leads/${duplicate.id}`} className="mt-1 inline-block font-semibold underline">Open existing lead{duplicate.fullName ? `: ${duplicate.fullName}` : ""}</Link>}</Alert>}
+    <div className="sticky bottom-0 -mx-6 -mb-6 flex justify-end gap-2 border-t border-slate-100 bg-white px-6 py-4"><button type="button" data-dismiss onClick={onCancel} className={buttonClass({ variant: "secondary" })}>Cancel</button><button type="submit" disabled={submitting} className={buttonClass({ variant: "primary" })}>{submitting ? "Saving…" : editing ? "Save changes" : "Create lead"}</button></div>
   </form>;
 }

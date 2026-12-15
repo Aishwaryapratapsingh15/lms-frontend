@@ -1,3 +1,5 @@
+const LABELS = { LOW: "Low", MEDIUM: "Medium", HIGH: "High" };
+
 const COLORS = {
   LOW: "border-slate-200 bg-slate-50 text-slate-600",
   MEDIUM: "border-amber-200 bg-amber-50 text-amber-700",
@@ -8,11 +10,11 @@ export default function PriorityBadge({ priority }) {
   if (!priority) return null;
   return (
     <span
-      className={`inline-flex rounded-md border px-2 py-1 text-[10px] font-semibold ${
+      className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${
         COLORS[priority] ?? "border-slate-200 bg-slate-50 text-slate-600"
       }`}
     >
-      {priority}
+      {LABELS[priority] ?? priority}
     </span>
   );
 }

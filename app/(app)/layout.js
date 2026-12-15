@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
+import { ToastProvider } from "@/components/Toast";
 import ActivityHeartbeat from "@/components/ActivityHeartbeat";
+import Logo from "@/components/Logo";
 
 export default function AppLayout({ children }) {
   const { status } = useAuth();
@@ -25,13 +27,16 @@ export default function AppLayout({ children }) {
 
   if (status !== "authenticated") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Loading your workspace…
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#f6f8fb]" role="status">
+        <Logo className="h-14 w-12" />
+        <div className="h-1 w-32 overflow-hidden rounded-full bg-slate-200"><div className="h-full w-1/3 animate-[loading-bar_1.1s_ease-in-out_infinite] rounded-full bg-blue-600" /></div>
+        <p className="text-sm text-slate-500">Loading your workspace…</p>
       </div>
     );
   }
 
   return (
+    <ToastProvider>
     <div className="min-h-screen bg-[#f6f8fb] text-slate-900">
       <ActivityHeartbeat />
       <Sidebar />
@@ -42,5 +47,6 @@ export default function AppLayout({ children }) {
         </main>
       </div>
     </div>
+    </ToastProvider>
   );
 }

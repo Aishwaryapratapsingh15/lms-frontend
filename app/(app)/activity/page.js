@@ -8,6 +8,8 @@ import { ROLES, ROLE_LABELS } from "@/lib/constants";
 import { formatDay, formatDuration, formatTime, shiftDay } from "@/lib/activity-format";
 import Icon from "@/components/Icons";
 import PresenceBadge from "@/components/PresenceBadge";
+import { ListSkeleton, EmptyState } from "@/components/StateViews";
+import { Alert, Avatar, Button, Card, PageHeader, buttonClass, inputClass } from "@/components/ui";
 
 const ROLE_FILTERS = [
   { value: "", label: "Everyone" },
@@ -19,13 +21,13 @@ const REFRESH_MS = 60_000;
 // A full working day; the bar in the "Active time" column fills at this mark.
 const FULL_DAY_SECONDS = 8 * 3600;
 
-function StatCard({ label, value, hint }) {
+function StatCard({ label, value, hint, icon = "activity", tone = "bg-slate-100 text-slate-500" }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[var(--shadow-soft)]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
+    <Card as="div" className="p-4">
+      <div className="flex items-start justify-between gap-2"><p className="text-sm font-medium text-slate-500">{label}</p><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone}`}><Icon name={icon} size={15} /></span></div>
+      <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-    </div>
+    </Card>
   );
 }
 
@@ -64,7 +66,7 @@ export default function ActivityTrackerPage() {
   }, [isSuperAdmin, date, load]);
 
   if (!isSuperAdmin) {
-    return <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Only Super Admins can view the activity tracker.</div>;
+    return <EmptyState icon="shield" title="Super Admins only" hint="Only Super Admins can view the activity tracker." />;
   }
 
   const day = date ?? data?.day;
@@ -73,71 +75,81 @@ export default function ActivityTrackerPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[28px]">Activity tracker</h1>
-          <p className="mt-1 text-sm text-slate-500">Who signed in, and how much time each team member actively spent in LeadFlow.</p>
-        </div>
+      <PageHeader title="Activity tracker" description="Who signed in, and how much time each team member actively spent in LeadFlow." actions={
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Previous day" disabled={!day} onClick={() => setDate(shiftDay(day, -1))} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40">
-            <Icon name="arrowRight" size={16} className="rotate-180" />
+            <Icon name="chevronLeft" size={16} />
           </button>
-          <input type="date" value={day ?? ""} max={today ? day : undefined} onChange={(e) => setDate(e.target.value || null)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-700" />
+          <input type="date" aria-label="Day" value={day ?? ""} max={today ? day : undefined} onChange={(e) => setDate(e.target.value || null)} className={`${inputClass} w-auto`} />
           <button type="button" aria-label="Next day" disabled={!date} onClick={() => setDate(shiftDay(date, 1))} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40">
-            <Icon name="arrowRight" size={16} />
+            <Icon name="chevronRight" size={16} />
           </button>
-          {date && <button type="button" onClick={() => setDate(null)} className="h-10 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"><span className="text-xs">Today</span></button>}
+          {date && <Button variant="primary" onClick={() => setDate(null)}>Today</Button>}
         </div>
-      </header>
+      } />
 
-      {error && <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      {error && <Alert>{error}</Alert>}
 
       {data && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <StatCard label="Online now" value={data.summary.onlineNow} hint="Active in the last few minutes" />
-          <StatCard label={today ? "Active today" : "Active that day"} value={data.summary.activeUsers} hint="Team members with tracked time" />
-          <StatCard label="Total active time" value={formatDuration(data.summary.totalActiveSeconds)} hint="All team members together" />
-          <StatCard label="Logins" value={data.summary.logins} />
-          <StatCard label="Lead actions" value={data.summary.actions} hint="Updates, follow-ups, emails…" />
+          <StatCard label="Online now" value={data.summary.onlineNow} hint="Active in the last few minutes" icon="activity" tone="bg-emerald-50 text-emerald-600" />
+          <StatCard label={today ? "Active today" : "Active that day"} value={data.summary.activeUsers} hint="Team members with tracked time" icon="users" tone="bg-blue-50 text-blue-600" />
+          <StatCard label="Total active time" value={formatDuration(data.summary.totalActiveSeconds)} hint="All team members together" icon="clock" tone="bg-violet-50 text-violet-600" />
+          <StatCard label="Logins" value={data.summary.logins} icon="key" tone="bg-amber-50 text-amber-600" />
+          <StatCard label="Lead actions" value={data.summary.actions} hint="Updates, follow-ups, emails…" icon="leads" tone="bg-cyan-50 text-cyan-600" />
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         {ROLE_FILTERS.map((filter) => (
-          <button key={filter.value} type="button" onClick={() => setRole(filter.value)} className={`h-8 rounded-full px-3.5 text-xs font-semibold transition ${role === filter.value ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
-            <span className="text-xs">{filter.label}</span>
+          <button key={filter.value} type="button" onClick={() => setRole(filter.value)} aria-pressed={role === filter.value} className={`h-8 rounded-full px-3.5 text-sm font-medium transition ${role === filter.value ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+            {filter.label}
           </button>
         ))}
-        {day && <span className="ml-auto text-xs text-slate-500">{formatDay(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {data?.timeZone}</span>}
+        {day && <span className="w-full text-xs text-slate-500 sm:ml-auto sm:w-auto">{formatDay(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {data?.timeZone}</span>}
       </div>
 
       {loading && !data ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-400 shadow-sm">Loading activity…</div>
+        <ListSkeleton label="Loading activity…" />
       ) : rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No team members match this filter.</div>
+        <EmptyState icon="users" title="No team members match this filter" hint="Try a different role filter." />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[var(--shadow-soft)]">
+        <>
+        <ul className="space-y-3 md:hidden">
+          {rows.map((row) => (
+            <li key={row.user.id}>
+              <Link href={`/activity/${row.user.id}`} className="block">
+                <Card as="div" className="p-4 transition hover:border-blue-200">
+                  <div className="flex items-center gap-3"><Avatar name={row.user.name} /><div className="min-w-0 flex-1"><p className="truncate font-semibold text-slate-900">{row.user.name}</p><p className="truncate text-xs text-slate-500">{ROLE_LABELS[row.user.role] ?? row.user.role}</p></div><PresenceBadge online={row.online} lastSeenAt={row.lastSeenAt} /></div>
+                  <div className="mt-3 flex items-center gap-3"><p className="w-16 shrink-0 text-sm font-semibold text-slate-900">{formatDuration(row.activeSeconds)}</p><div className="h-1.5 flex-1 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-blue-600" style={{ width: `${Math.min(100, (row.activeSeconds / FULL_DAY_SECONDS) * 100)}%` }} /></div></div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs"><div><p className="text-slate-500">First login</p><p className="font-medium text-slate-800">{formatTime(row.firstLoginAt)}</p></div><div><p className="text-slate-500">Logins</p><p className="font-medium text-slate-800">{row.logins}</p></div><div><p className="text-slate-500">Lead actions</p><p className="font-medium text-slate-800">{row.actions}</p></div></div>
+                </Card>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Card className="hidden overflow-hidden md:block">
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50/80 text-[10px] uppercase tracking-[0.1em] text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
                 <tr>
-                  <th className="px-5 py-4 font-semibold">Team member</th>
-                  <th className="px-5 py-4 font-semibold">Status</th>
-                  <th className="px-5 py-4 font-semibold">Active time</th>
-                  <th className="px-5 py-4 font-semibold">First login</th>
-                  <th className="px-5 py-4 font-semibold">Last active</th>
-                  <th className="px-5 py-4 font-semibold">Logged out</th>
-                  <th className="px-5 py-4 text-right font-semibold">Logins</th>
-                  <th className="px-5 py-4 text-right font-semibold">Lead actions</th>
-                  <th className="px-5 py-4"><span className="sr-only">Details</span></th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3">Team member</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3">Status</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3">Active time</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3">First login</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3">Last active</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3">Logged out</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3 text-right">Logins</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3 text-right">Lead actions</th>
+                  <th scope="col" className="whitespace-nowrap px-5 py-3"><span className="sr-only">Details</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
                   <tr key={row.user.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-4">
-                      <Link href={`/activity/${row.user.id}`} className="font-medium text-slate-800 hover:text-blue-700">{row.user.name}</Link>
-                      <p className="text-xs text-slate-500">{row.user.email} · {ROLE_LABELS[row.user.role] ?? row.user.role}</p>
+                      <div className="flex items-center gap-3"><Avatar name={row.user.name} size="sm" /><div className="min-w-0"><Link href={`/activity/${row.user.id}`} className="font-medium text-slate-800 hover:text-blue-700">{row.user.name}</Link>
+                      <p className="text-xs text-slate-500">{row.user.email} · {ROLE_LABELS[row.user.role] ?? row.user.role}</p></div></div>
                     </td>
                     <td className="px-5 py-4"><PresenceBadge online={row.online} lastSeenAt={row.lastSeenAt} /></td>
                     <td className="px-5 py-4">
@@ -146,20 +158,21 @@ export default function ActivityTrackerPage() {
                         <div className="h-1.5 rounded-full bg-blue-600" style={{ width: `${Math.min(100, (row.activeSeconds / FULL_DAY_SECONDS) * 100)}%` }} />
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-slate-600">{formatTime(row.firstLoginAt)}</td>
-                    <td className="px-5 py-4 text-slate-600">{formatTime(row.lastSeenOnDay)}</td>
-                    <td className="px-5 py-4 text-slate-600">{formatTime(row.lastLogoutAt)}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatTime(row.firstLoginAt)}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatTime(row.lastSeenOnDay)}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatTime(row.lastLogoutAt)}</td>
                     <td className="px-5 py-4 text-right tabular-nums text-slate-700">{row.logins}</td>
                     <td className="px-5 py-4 text-right tabular-nums text-slate-700">{row.actions}</td>
                     <td className="px-5 py-4 text-right">
-                      <Link href={`/activity/${row.user.id}`} className="text-xs font-semibold text-blue-600 hover:underline">Details</Link>
+                      <Link href={`/activity/${row.user.id}`} className={buttonClass({ variant: "ghost", size: "sm" })}>Details<Icon name="chevronRight" size={14} /></Link>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
+        </>
       )}
 
       <p className="text-xs text-slate-500">

@@ -37,8 +37,8 @@ const RichTextEditor = forwardRef(function RichTextEditor(
     `${TOOLBAR_BTN} ${active ? "bg-blue-100 text-blue-700" : "text-slate-600 hover:bg-slate-200"}`;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 transition focus-within:border-blue-400 focus-within:bg-white focus-within:ring-3 focus-within:ring-blue-100">
-      <div className="flex gap-1 border-b border-slate-200 p-1.5">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white transition hover:border-slate-300 focus-within:border-blue-400 focus-within:ring-3 focus-within:ring-blue-100">
+      <div className="flex gap-1 border-b border-slate-200 bg-slate-50 p-1.5">
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleBold().run()}
