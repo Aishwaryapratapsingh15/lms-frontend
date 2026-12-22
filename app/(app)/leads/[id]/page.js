@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import { addFollowUp, archiveLead, assignLead, getLead, getLeadTimeline, markProspect, restoreLead, unmarkProspect, updateLead, updateLeadStatus } from "@/lib/api/leads";
 import { sendLeadEmail } from "@/lib/api/emails";
+import { listQuotations } from "@/lib/api/quotations";
+import { QUOTATION_STATUS_LABELS, QUOTATION_STATUS_TONES, formatInr } from "@/lib/quotation";
 import { listUsers } from "@/lib/api/users";
 import { LEAD_STATUS_LABELS, LEAD_STATUSES, ROLES, humanize } from "@/lib/constants";
 import StatusBadge from "@/components/StatusBadge";
@@ -17,11 +19,11 @@ import Modal from "@/components/Modal";
 import Icon from "@/components/Icons";
 import { EmptyState } from "@/components/StateViews";
 import { useToast } from "@/components/Toast";
-import { Alert, Avatar, Button, Card, CardHeader, Chip, buttonClass, selectClass, textareaClass } from "@/components/ui";
+import { Alert, Avatar, Button, ButtonLink, Card, CardHeader, Chip, buttonClass, selectClass, textareaClass } from "@/components/ui";
 import { CopyButton, PageTitle, TimeAgo } from "@/components/Interactive";
 import { formatDate, formatDateTime } from "@/lib/format";
 
-const ACTIVITY_LABELS = { CREATED: "Lead created", UPDATED: "Lead updated", ASSIGNED: "Lead assigned", AUTO_ASSIGNED: "Auto assigned", SLA_REMINDER_SENT: "SLA reminder sent", SLA_ESCALATED: "SLA escalated", STATUS_CHANGED: "Status changed", FOLLOW_UP_ADDED: "Follow-up added", FOLLOW_UP_COMPLETED: "Follow-up completed", EMAIL_SENT: "Email sent", ARCHIVED: "Lead archived", RESTORED: "Lead restored", MARKED_PROSPECT: "Moved to Prospect", UNMARKED_PROSPECT: "Moved back to Leads", MEETING_RESCHEDULED: "Meeting rescheduled in Teams", MEETING_CANCELLED: "Meeting cancelled in Teams", EMAIL_REPLY_RECEIVED: "Client replied by email" };
+const ACTIVITY_LABELS = { CREATED: "Lead created", UPDATED: "Lead updated", ASSIGNED: "Lead assigned", AUTO_ASSIGNED: "Auto assigned", SLA_REMINDER_SENT: "SLA reminder sent", SLA_ESCALATED: "SLA escalated", STATUS_CHANGED: "Status changed", FOLLOW_UP_ADDED: "Follow-up added", FOLLOW_UP_COMPLETED: "Follow-up completed", EMAIL_SENT: "Email sent", ARCHIVED: "Lead archived", RESTORED: "Lead restored", MARKED_PROSPECT: "Moved to Prospect", UNMARKED_PROSPECT: "Moved back to Leads", MEETING_RESCHEDULED: "Meeting rescheduled in Teams", MEETING_CANCELLED: "Meeting cancelled in Teams", EMAIL_REPLY_RECEIVED: "Client replied by email", QUOTATION_CREATED: "Quotation created", QUOTATION_SENT: "Quotation sent", QUOTATION_STATUS_CHANGED: "Quotation status changed" };
 const FOLLOW_UP_TYPE_LABELS = { CALL: "Call", EMAIL: "Email", MEETING: "Meeting", NOTE: "Note" };
 const FOLLOW_UP_ICONS = { CALL: "phone", EMAIL: "mail", MEETING: "users", NOTE: "note" };
 const ACTIVITY_META = {
@@ -43,6 +45,9 @@ const ACTIVITY_META = {
   UNMARKED_PROSPECT: { icon: "leads", tone: "bg-slate-100 text-slate-600" },
   MEETING_RESCHEDULED: { icon: "calendar", tone: "bg-amber-100 text-amber-700" },
   MEETING_CANCELLED: { icon: "close", tone: "bg-red-100 text-red-700" },
+  QUOTATION_CREATED: { icon: "quote", tone: "bg-indigo-100 text-indigo-700" },
+  QUOTATION_SENT: { icon: "send", tone: "bg-indigo-100 text-indigo-700" },
+  QUOTATION_STATUS_CHANGED: { icon: "quote", tone: "bg-emerald-100 text-emerald-700" },
 };
 const FIELD_LABELS = { fullName: "Name", email: "Email", phone: "Phone", company: "Company", source: "Source", leadType: "Lead type", priority: "Priority", notes: "Notes", status: "Status", assignedToId: "Assigned to" };
 const archived = (lead) => Boolean(lead?.archivedAt ?? lead?.isArchived ?? lead?.archived);
@@ -81,6 +86,12 @@ function describeActivity(item, salesUsers) {
       return d.fromEmail ? `From ${d.fromEmail}` : null;
     case "MARKED_PROSPECT":
       return d.reason ? `Reason: ${d.reason}` : null;
+    case "QUOTATION_CREATED":
+      return [d.number, d.grandTotal != null ? formatInr(d.grandTotal) : null, d.copiedFrom ? `revised from ${d.copiedFrom}` : null].filter(Boolean).join(" · ") || null;
+    case "QUOTATION_SENT":
+      return d.number ? `${d.number}${d.toEmail ? ` to ${d.toEmail}` : ""}` : null;
+    case "QUOTATION_STATUS_CHANGED":
+      return d.number ? `${d.number}: ${QUOTATION_STATUS_LABELS[d.previousStatus] ?? d.previousStatus} → ${QUOTATION_STATUS_LABELS[d.status] ?? d.status}` : null;
     default:
       return null;
   }
@@ -104,6 +115,7 @@ export default function LeadDetailPage({ params }) {
   const [prospectReason, setProspectReason] = useState("");
   const [prospectSaving, setProspectSaving] = useState(false);
   const [tab, setTab] = useState("activity");
+  const [quotations, setQuotations] = useState([]);
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -123,6 +135,13 @@ export default function LeadDetailPage({ params }) {
     window.addEventListener("lms:data-invalidated", load);
     return () => window.removeEventListener("lms:data-invalidated", load);
   }, [load]);
+  // Quotations load separately so a problem with them never blocks the lead.
+  const loadQuotations = useCallback(() => { listQuotations(id).then((rows) => setQuotations(Array.isArray(rows) ? rows : [])).catch(() => {}); }, [id]);
+  useEffect(() => {
+    loadQuotations();
+    window.addEventListener("lms:data-invalidated", loadQuotations);
+    return () => window.removeEventListener("lms:data-invalidated", loadQuotations);
+  }, [loadQuotations]);
   // lead?.id is in both dependency arrays (even though unused in the body)
   // so switching to a different lead always resets the draft — without it,
   // two leads that happen to share the same status/assignee value would
@@ -159,7 +178,7 @@ export default function LeadDetailPage({ params }) {
   const assignee = lead.assignedTo ?? salesUsers.find((u) => u.id === lead.assignedToId);
   const stageIndex = Math.max(LEAD_STATUSES.indexOf(lead.status), 0);
   const openEdit = (fieldId = null) => { setEditFocus(fieldId); setEditing(true); };
-  const tabs = [["activity", "Activity", timeline.length], ["follow-ups", "Follow-ups", followUps.length], ["emails", "Emails", emailLogs.length]];
+  const tabs = [["activity", "Activity", timeline.length], ["follow-ups", "Follow-ups", followUps.length], ["emails", "Emails", emailLogs.length], ["quotations", "Quotations", quotations.length]];
 
   return <div className="space-y-5">
     <PageTitle title={lead.fullName}/>
@@ -179,6 +198,7 @@ export default function LeadDetailPage({ params }) {
           {lead.phone && <a href={`tel:${lead.phone}`} className={buttonClass({ variant: "secondary", size: "sm" })}><Icon name="phone" size={14}/>Call</a>}
           <a href="#lead-tabs" onClick={() => setTab("emails")} className={buttonClass({ variant: "secondary", size: "sm" })}><Icon name="mail" size={14}/>Email</a>
           <a href="#lead-tabs" onClick={() => setTab("follow-ups")} className={buttonClass({ variant: "secondary", size: "sm" })}><Icon name="note" size={14}/>Follow-up</a>
+          {!archived(lead) && <ButtonLink href={`/quotations/new?leadId=${id}`} variant="secondary" size="sm" icon="quote">Quotation</ButtonLink>}
           <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block"/>
           <Button size="sm" variant="secondary" icon="edit" onClick={() => openEdit()}>Edit</Button>
           {!archived(lead) && <Button size="sm" variant="secondary" icon={isProspect(lead) ? "leads" : "star"} onClick={() => isProspect(lead) ? mutate(() => unmarkProspect(id), "Moved back to Leads") : setProspectModalOpen(true)}>{isProspect(lead) ? "Move back to Leads" : "Move to Prospect"}</Button>}
@@ -226,6 +246,16 @@ export default function LeadDetailPage({ params }) {
           <div role="tabpanel" hidden={tab !== "emails"} className="space-y-5 px-5 py-5 md:px-6">
             {emailLogs.length === 0 ? <p className="py-2 text-sm text-slate-400">No emails sent yet.</p> : <ul className="space-y-4">{emailLogs.map((e) => { const inbound = e.direction === "INBOUND"; return <li key={e.id} className={`flex ${inbound ? "justify-start" : "justify-end"}`}><div className={`max-w-[88%] rounded-2xl border p-4 text-sm ${inbound ? "rounded-bl-md border-emerald-200 bg-emerald-50/60" : "rounded-br-md border-blue-100 bg-blue-50/50"}`}><div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><span className={`text-xs font-semibold ${inbound ? "text-emerald-700" : "text-blue-700"}`}>{inbound ? `Client — ${e.toEmail}` : `You — to ${e.toEmail}`}</span><TimeAgo value={e.sentAt ?? e.createdAt} className="shrink-0 text-xs text-slate-400"/></div><p className="mt-1.5 font-semibold text-slate-800">{e.subject}</p>{inbound ? <p className="mt-2 whitespace-pre-wrap text-slate-700">{e.body}</p> : <div className="prose prose-sm mt-2 max-w-none text-slate-700" dangerouslySetInnerHTML={{ __html: e.body }}/>}{e.attachments?.length > 0 && <ul className="mt-3 flex flex-wrap gap-1.5">{e.attachments.map((name, i) => <li key={`${name}-${i}`} className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600"><Icon name="paperclip" size={12}/>{name}</li>)}</ul>}{e.status === "FAILED" && <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-600"><Icon name="alert" size={13}/>Delivery failed</p>}</div></li>; })}</ul>}
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 md:p-5"><h3 className="mb-3 text-sm font-semibold text-slate-900">Send an email</h3><EmailForm defaultToEmail={lead.email} onSubmit={async (payload) => { await sendLeadEmail({ ...payload, leadId: id }); await load(); toast.show("Email sent"); }}/></div>
+          </div>
+
+          <div role="tabpanel" hidden={tab !== "quotations"} className="space-y-4 px-5 py-5 md:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">Price quotations prepared for this lead.</p>{!archived(lead) && <ButtonLink href={`/quotations/new?leadId=${id}`} variant="primary" size="sm" icon="plus">New quotation</ButtonLink>}</div>
+            {quotations.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center"><span className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><Icon name="quote" size={20}/></span><p className="mt-3 text-sm font-medium text-slate-700">No quotations yet</p><p className="mt-1 text-xs text-slate-500">Create one, download the PDF or send it to the client from LeadFlow.</p></div> : <ul className="space-y-3">{quotations.map((q) => <li key={q.id}><Link href={`/quotations/${q.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-200 hover:bg-blue-50/30">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Icon name="quote" size={18}/></span>
+              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-slate-800">{q.number}</p><Chip className={QUOTATION_STATUS_TONES[q.status]}>{QUOTATION_STATUS_LABELS[q.status] ?? q.status}</Chip></div><p className="mt-0.5 truncate text-xs text-slate-500">{formatDate(q.quotationDate)} · valid till {formatDate(q.validUntil)}{q.createdBy?.name ? ` · by ${q.createdBy.name}` : ""}</p></div>
+              <p className="shrink-0 text-right text-sm font-semibold tabular-nums text-slate-900">{formatInr(q.grandTotal)}</p>
+              <Icon name="chevronRight" size={16} className="shrink-0 text-slate-300"/>
+            </Link></li>)}</ul>}
           </div>
         </Card>
       </div>
